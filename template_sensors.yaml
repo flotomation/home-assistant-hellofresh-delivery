@@ -1,0 +1,45 @@
+template:
+  - sensor:
+      - name: "HelloFresh Lieferdatum"
+        unique_id: hellofresh_lieferdatum_sensor
+        icon: mdi:package-variant-closed
+        state: >
+          {{ states('input_datetime.hellofresh_lieferdatum') 
+             | as_datetime | as_local | as_timestamp
+             | timestamp_custom('%d.%m.%Y') }}
+
+      - name: "HelloFresh Lieferzeit"
+        unique_id: hellofresh_lieferzeit_sensor
+        icon: mdi:clock-outline
+        state: >
+          {{ states('input_datetime.hellofresh_lieferdatum') 
+             | as_datetime | as_local | as_timestamp
+             | timestamp_custom('%H:%M') }} Uhr
+
+      - name: "HelloFresh Tage bis Lieferung"
+        unique_id: hellofresh_tage_bis_lieferung
+        icon: mdi:calendar-clock
+        unit_of_measurement: "d"
+        state: >
+          {% set lieferung = states('input_datetime.hellofresh_lieferdatum') 
+             | as_datetime | as_local %}
+          {% set heute = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {{ [((lieferung.replace(hour=0, minute=0, second=0, microsecond=0)) - heute).days, 0] | max }}
+
+      - name: "HelloFresh Status"
+        unique_id: hellofresh_status
+        icon: mdi:truck-delivery-outline
+        state: >
+          {% set lieferung = states('input_datetime.hellofresh_lieferdatum') 
+             | as_datetime | as_local %}
+          {% set heute = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set tage = ((lieferung.replace(hour=0, minute=0, second=0, microsecond=0)) - heute).days %}
+          {% if tage < 0 %}
+            Zugestellt
+          {% elif tage == 0 %}
+            Heute
+          {% elif tage == 1 %}
+            Morgen
+          {% else %}
+            In {{ tage }} Tagen
+          {% endif %}

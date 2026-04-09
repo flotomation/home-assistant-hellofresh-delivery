@@ -1,0 +1,64 @@
+alias: HelloFresh Liefermail parsen
+description: Extracts delivery date, time and tracking URL from HelloFresh shipping emails
+trigger:
+  - trigger: event
+    event_type: imap_content
+    event_data:
+      sender: notifications@mail.hellofresh.de
+condition: []
+action:
+  - variables:
+      body: "{{ trigger.event.data.text }}"
+      datum_match: >
+        {{ body | regex_findall('(\d{1,2})\.\s*(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s*(\d{4})') }}
+      uhrzeit_match: >
+        {{ body | regex_findall('Lieferzeitraum:\s*(\d{1,2}:\d{2})\s*Uhr') }}
+      tracking_match: >
+        {{ body | regex_findall('Sendungsnummer:\s*([a-f0-9]+)_') }}
+      tracking_url: >
+        {% if tracking_match | length > 0 %}
+          https://status.hellofresh.de/{{ tracking_match[0] }}
+        {% else %}
+          {% endif %}
+  - if:
+      - condition: template
+        value_template: "{{ datum_match | length > 0 }}"
+    then:
+      - variables:
+          tag: "{{ datum_match[0][0] }}"
+          monat_name: "{{ datum_match[0][1] }}"
+          jahr: "{{ datum_match[0][2] }}"
+          monat: >
+            {% set monate = {
+              'Januar': '01', 'Februar': '02', 'März': '03',
+              'April': '04', 'Mai': '05', 'Juni': '06',
+              'Juli': '07', 'August': '08', 'September': '09',
+              'Oktober': '10', 'November': '11', 'Dezember': '12'
+            } %}
+            {{ monate[monat_name] }}
+          uhrzeit: >
+            {{ uhrzeit_match[0] if uhrzeit_match | length > 0 else '08:00' }}
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.hellofresh_lieferdatum
+        data:
+          datetime: >
+            {{ '%s-%s-%02d %s:00' | format(jahr, monat, tag | int, uhrzeit) }}
+  - if:
+      - condition: template
+        value_template: "{{ tracking_match | length > 0 }}"
+    then:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.hellofresh_tracking_url
+        data:
+          value: "{{ tracking_url }}"
+  # Optional: remove or adjust if you don't use Telegram
+  - action: telegram_bot.send_message
+    data:
+      message: >
+        📦 HelloFresh kommt am 
+        {{ states('input_datetime.hellofresh_lieferdatum') 
+           | as_datetime | as_local | as_timestamp
+           | timestamp_custom('%A, %d.%m.%Y um %H:%M') }} Uhr!
+mode: single

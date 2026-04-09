@@ -1,0 +1,28 @@
+type: custom:mushroom-template-card
+primary: >
+  🥘 HelloFresh – {{ states('sensor.hellofresh_status') }}
+secondary: >
+  {{ states('sensor.hellofresh_lieferdatum') }} um {{ states('sensor.hellofresh_lieferzeit') }}
+icon: mdi:package-variant-closed
+icon_color: >
+  {% if states('sensor.hellofresh_status') == 'Heute' %}
+    green
+  {% elif states('sensor.hellofresh_status') == 'Morgen' %}
+    orange
+  {% else %}
+    blue
+  {% endif %}
+badge_icon: mdi:truck-delivery-outline
+badge_color: >
+  {% if states('sensor.hellofresh_status') == 'Heute' %}
+    green
+  {% else %}
+    grey
+  {% endif %}
+tap_action:
+  action: url
+  url_path: "{{ states('input_text.hellofresh_tracking_url') }}"
+visibility:
+  - condition: template
+    value_template: >
+      {{ states('sensor.hellofresh_status') not in ['Zugestellt', 'unavailable', 'unknown'] }}

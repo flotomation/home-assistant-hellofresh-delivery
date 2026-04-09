@@ -1,0 +1,20 @@
+alias: HelloFresh Lieferung heute
+description: Morning notification on delivery day
+trigger:
+  - trigger: time
+    at: "07:30:00"
+condition:
+  - condition: template
+    value_template: >
+      {{ states('input_datetime.hellofresh_lieferdatum') | as_datetime | as_local 
+         | timestamp_custom('%Y-%m-%d') == now().strftime('%Y-%m-%d') }}
+action:
+  # Optional: remove or adjust if you don't use Telegram
+  - action: telegram_bot.send_message
+    data:
+      message: >
+        🥘 Deine HelloFresh Box kommt heute um 
+        {{ states('input_datetime.hellofresh_lieferdatum') 
+           | as_datetime | as_local | as_timestamp
+           | timestamp_custom('%H:%M') }} Uhr!
+mode: single
